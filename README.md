@@ -5,6 +5,7 @@ A minimal native macOS/AppKit alt-tab-style switcher.
 Current scope:
 
 - global shortcut, fixed at `⌘⇥`
+- ``⌘` `` lists only the front app's windows
 - visible non-hidden/non-minimized window list
 - fullscreen windows excluded when Accessibility can inspect them
 - icon plus `{window_title} / {application_name}` rows

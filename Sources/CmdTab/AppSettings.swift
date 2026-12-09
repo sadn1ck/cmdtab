@@ -8,6 +8,7 @@ struct AppSettings {
     static let defaultSwitcherGlassStyle = SwitcherGlassStyle.clear
 
     let keyCode: CGKeyCode = 48
+    let frontAppKeyCode: CGKeyCode = 50
     let modifierFlags: CGEventFlags = .maskCommand
 
     var isLiveSwitchEnabled: Bool {

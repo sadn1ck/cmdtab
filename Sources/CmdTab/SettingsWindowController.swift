@@ -158,6 +158,8 @@ private struct ConfigPane: View {
                 Divider()
                 InfoRow(icon: "arrow.left.arrow.right", title: "Cycle backward", value: "Cmd-Shift-Tab")
                 Divider()
+                InfoRow(icon: "macwindow.on.rectangle", title: "Front app windows", value: "Cmd-`")
+                Divider()
                 InfoRow(icon: "arrow.up.arrow.down", title: "Move selection", value: "Up / Down")
                 Divider()
                 InfoRow(icon: "return", title: "Commit", value: "Release Cmd or Return")

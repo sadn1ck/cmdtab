@@ -134,9 +134,14 @@ final class SwitcherWindowController: NSWindowController {
         }
     }
 
-    func show() {
+    func show(_ scope: SwitcherScope = .allApps) {
         applyGlassStyle(settings.switcherGlassStyle)
-        state.replaceWindows(enumerator.visibleWindows())
+        var windows = enumerator.visibleWindows()
+        if scope == .frontApp {
+            let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            windows.removeAll { $0.processID != frontPID }
+        }
+        state.replaceWindows(windows)
         resizeForContent()
         centerOnActiveScreen()
         isLivePreviewing = settings.isLiveSwitchEnabled
@@ -153,11 +158,11 @@ final class SwitcherWindowController: NSWindowController {
 
     func handle(_ command: SwitcherCommand) {
         switch command {
-        case .shortcut(let direction):
+        case .shortcut(let scope, let direction):
             if window?.isVisible == true {
                 cycleSelection(direction)
             } else {
-                show()
+                show(scope)
             }
         case .move(let direction):
             cycleSelection(direction)

@@ -92,18 +92,18 @@ final class GlobalShortcutMonitor {
             return nil
         }
 
-        guard keyCode == settings.keyCode, modifierFlags(event.flags).contains(settings.modifierFlags) else {
+        guard let scope = scope(for: keyCode), modifierFlags(event.flags).contains(settings.modifierFlags) else {
             return Unmanaged.passUnretained(event)
         }
 
         let direction: ShortcutDirection = isReverseShortcut(event.flags) ? .backward : .forward
-        send(.shortcut(direction))
+        send(.shortcut(scope, direction))
         return nil
     }
 
     private func handleKeyUp(_ event: CGEvent) -> Unmanaged<CGEvent>? {
         let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-        guard keyCode == settings.keyCode, isSwitcherVisible?() == true else {
+        guard scope(for: keyCode) != nil, isSwitcherVisible?() == true else {
             return Unmanaged.passUnretained(event)
         }
 
@@ -117,6 +117,14 @@ final class GlobalShortcutMonitor {
         }
 
         send(.commit)
+    }
+
+    private func scope(for keyCode: CGKeyCode) -> SwitcherScope? {
+        switch keyCode {
+        case settings.keyCode: .allApps
+        case settings.frontAppKeyCode: .frontApp
+        default: nil
+        }
     }
 
     // Keys that only mean something while the switcher is open.
@@ -148,8 +156,13 @@ enum ShortcutDirection {
     case backward
 }
 
+enum SwitcherScope {
+    case allApps
+    case frontApp
+}
+
 enum SwitcherCommand {
-    case shortcut(ShortcutDirection)
+    case shortcut(SwitcherScope, ShortcutDirection)
     case move(ShortcutDirection)
     case commit
     case cancel
