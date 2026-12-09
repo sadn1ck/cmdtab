@@ -62,6 +62,7 @@ final class SwitcherWindowController: NSWindowController {
     private var isLivePreviewing = false
     private var clickMonitor: Any?
     private let panelWidth: CGFloat = 600
+    private let maxVisibleRows = 10
     private let panelRadius: CGFloat = 14
 
     init() {
@@ -110,6 +111,8 @@ final class SwitcherWindowController: NSWindowController {
             onHover: { [weak self] index in self?.selectIndex(index) },
             onCommit: { [weak self] in self?.commitSelection() }
         ))
+        // The panel height comes from resizeForContent, not from the row count.
+        hostingView.sizingOptions = []
         rootView.pin(containerView)
         installGlassView(glassView)
         installContentView(hostingView, in: glassView)
@@ -293,8 +296,8 @@ final class SwitcherWindowController: NSWindowController {
     private func resizeForContent() {
         guard let window else { return }
 
-        let visibleRows = min(max(state.windows.count, 1), 7)
-        let height = CGFloat(visibleRows * 30 + 16)
+        let visibleRows = CGFloat(min(max(state.windows.count, 1), maxVisibleRows))
+        let height = visibleRows * SwitcherView.rowHeight + (visibleRows - 1) * SwitcherView.rowSpacing + 2 * SwitcherView.padding
         window.setContentSize(NSSize(width: panelWidth, height: height))
     }
 
@@ -312,28 +315,42 @@ private struct SwitcherView: View {
     let onHover: (Int) -> Void
     let onCommit: () -> Void
 
+    static let rowHeight: CGFloat = 28
+    static let rowSpacing: CGFloat = 4
+    static let padding: CGFloat = 8
+
     var body: some View {
-        VStack(spacing: 4) {
-            if state.windows.isEmpty {
-                Text("No windows")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ForEach(Array(state.windows.enumerated()), id: \.element.id) { index, window in
-                    WindowRow(
-                        window: window,
-                        isSelected: index == state.selectedIndex,
-                        onHover: { onHover(index) },
-                        onCommit: onCommit
-                    )
+        if state.windows.isEmpty {
+            Text("No windows")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    VStack(spacing: Self.rowSpacing) {
+                        ForEach(Array(state.windows.enumerated()), id: \.element.id) { index, window in
+                            WindowRow(
+                                window: window,
+                                isSelected: index == state.selectedIndex,
+                                onHover: { onHover(index) },
+                                onCommit: onCommit
+                            )
+                        }
+                    }
+                }
+                .scrollIndicators(.never)
+                // Outside the scroll view, so a selected first or last row keeps its inset.
+                .padding(Self.padding)
+                .onChange(of: state.selectedIndex) {
+                    if let id = state.selectedWindow?.id {
+                        proxy.scrollTo(id)
+                    }
                 }
             }
+            .animation(nil, value: state.selectedIndex)
+            .animation(nil, value: state.revision)
         }
-        .padding(8)
-        .background(.clear)
-        .animation(nil, value: state.selectedIndex)
-        .animation(nil, value: state.revision)
     }
 }
 
@@ -361,7 +378,7 @@ private struct WindowRow: View {
 
             Spacer(minLength: 0)
         }
-        .frame(height: 28)
+        .frame(height: SwitcherView.rowHeight)
         .padding(.horizontal, 8)
         .background {
             if isSelected {
