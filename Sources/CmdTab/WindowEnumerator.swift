@@ -117,7 +117,8 @@ final class WindowEnumerator {
     }
 
     private func isSwitchable(_ window: AXUIElement) -> Bool {
-        guard !boolAttribute(kAXMinimizedAttribute, window),
+        guard stringAttribute(kAXSubroleAttribute, window) == kAXStandardWindowSubrole,
+              !boolAttribute(kAXMinimizedAttribute, window),
               !boolAttribute("AXFullScreen", window),
               let size = sizeAttribute(kAXSizeAttribute, window),
               size.width > 80,
