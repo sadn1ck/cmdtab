@@ -1,6 +1,13 @@
 import AppKit
 import ApplicationServices
 
+enum WindowAction {
+    case close
+    case quit
+    case minimize
+    case hide
+}
+
 struct WindowInfo: Identifiable {
     let id: String
     let processID: pid_t

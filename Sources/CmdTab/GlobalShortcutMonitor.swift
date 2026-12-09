@@ -88,6 +88,16 @@ final class GlobalShortcutMonitor {
         let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
 
         if isSwitcherVisible?() == true, let command = switcherCommand(for: keyCode) {
+            if case .perform = command {
+                // Without Cmd the tap missed its release: close the panel and let the
+                // letter reach the app instead of quitting or closing something.
+                guard modifierFlags(event.flags).contains(settings.modifierFlags) else {
+                    send(.commit)
+                    return Unmanaged.passUnretained(event)
+                }
+                // Holding Cmd-W or Cmd-Q must not act on the next row too.
+                guard event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return nil }
+            }
             send(command)
             return nil
         }
@@ -134,6 +144,10 @@ final class GlobalShortcutMonitor {
         case 36, 76: .commit
         case 125: .move(.forward)
         case 126: .move(.backward)
+        case 13: .perform(.close)
+        case 12: .perform(.quit)
+        case 46: .perform(.minimize)
+        case 4: .perform(.hide)
         default: nil
         }
     }
@@ -164,6 +178,7 @@ enum SwitcherScope {
 enum SwitcherCommand {
     case shortcut(SwitcherScope, ShortcutDirection)
     case move(ShortcutDirection)
+    case perform(WindowAction)
     case commit
     case cancel
 }

@@ -19,6 +19,14 @@ final class SwitcherState: ObservableObject {
         }
     }
 
+    func remove(where shouldRemove: (WindowInfo) -> Bool) {
+        withoutAnimation {
+            windows.removeAll(where: shouldRemove)
+            selectedIndex = min(selectedIndex, windows.count - 1)
+            revision &+= 1
+        }
+    }
+
     func cycle() {
         guard !windows.isEmpty else { return }
         withoutAnimation {
@@ -157,6 +165,8 @@ final class SwitcherWindowController: NSWindowController {
             }
         case .move(let direction):
             cycleSelection(direction)
+        case .perform(let action):
+            perform(action)
         case .commit:
             commitSelection()
         case .cancel:
@@ -195,6 +205,24 @@ final class SwitcherWindowController: NSWindowController {
         // preview, so committing only needs to dismiss the panel.
         if !wasLivePreviewing, let selectedWindow {
             enumerator.activate(selectedWindow)
+        }
+    }
+
+    // Act on the selected row and drop the rows that action removes, without
+    // re-reading windows: quitting and hiding finish asynchronously.
+    private func perform(_ action: WindowAction) {
+        guard let selected = state.selectedWindow else { return }
+        enumerator.perform(action, on: selected)
+        switch action {
+        case .close, .minimize:
+            state.remove { $0.id == selected.id }
+        case .quit, .hide:
+            state.remove { $0.processID == selected.processID }
+        }
+        resizeForContent()
+        centerOnActiveScreen()
+        if isLivePreviewing {
+            previewSelection()
         }
     }
 

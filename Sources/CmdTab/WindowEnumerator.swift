@@ -37,6 +37,24 @@ final class WindowEnumerator {
         }
     }
 
+    func perform(_ action: WindowAction, on window: WindowInfo) {
+        // Stop pending refocus checks so they cannot raise a window this action removes.
+        focusGeneration &+= 1
+        let app = NSRunningApplication(processIdentifier: window.processID)
+        switch action {
+        case .close:
+            if let button = attributeValue(kAXCloseButtonAttribute, window.axWindow) {
+                AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
+            }
+        case .minimize:
+            AXUIElementSetAttributeValue(window.axWindow, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+        case .quit:
+            app?.terminate()
+        case .hide:
+            app?.hide()
+        }
+    }
+
     private func focus(_ window: WindowInfo, in app: AXUIElement) {
         AXUIElementSetAttributeValue(app, kAXFocusedWindowAttribute as CFString, window.axWindow)
         AXUIElementSetAttributeValue(app, kAXMainWindowAttribute as CFString, window.axWindow)

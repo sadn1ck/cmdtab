@@ -12,6 +12,7 @@ Current scope:
 - first shortcut press selects the second item
 - repeated shortcut presses cycle selection
 - `↑` and `↓` move the selection
+- `W`, `Q`, `M`, `H` close, quit, minimize, or hide the selected window or app
 - releasing the shortcut modifier activates the selected window
 - `Esc` cancels and keeps the current window
 - `Return` activates the selected window
