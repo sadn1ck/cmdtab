@@ -158,7 +158,9 @@ private struct ConfigPane: View {
                 Divider()
                 InfoRow(icon: "arrow.left.arrow.right", title: "Cycle backward", value: "Cmd-Shift-Tab")
                 Divider()
-                InfoRow(icon: "return", title: "Commit", value: "Release Cmd")
+                InfoRow(icon: "arrow.up.arrow.down", title: "Move selection", value: "Up / Down")
+                Divider()
+                InfoRow(icon: "return", title: "Commit", value: "Release Cmd or Return")
                 Divider()
                 InfoRow(icon: "escape", title: "Cancel", value: "Esc")
             }

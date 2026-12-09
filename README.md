@@ -10,6 +10,7 @@ Current scope:
 - icon plus `{window_title} / {application_name}` rows
 - first shortcut press selects the second item
 - repeated shortcut presses cycle selection
+- `↑` and `↓` move the selection
 - releasing the shortcut modifier activates the selected window
 - `Esc` cancels and keeps the current window
 - `Return` activates the selected window

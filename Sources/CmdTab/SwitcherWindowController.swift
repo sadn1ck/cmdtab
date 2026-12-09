@@ -151,12 +151,24 @@ final class SwitcherWindowController: NSWindowController {
         }
     }
 
-    func cycleSelection(_ direction: ShortcutDirection) {
-        if window?.isVisible != true {
-            show()
-            return
+    func handle(_ command: SwitcherCommand) {
+        switch command {
+        case .shortcut(let direction):
+            if window?.isVisible == true {
+                cycleSelection(direction)
+            } else {
+                show()
+            }
+        case .move(let direction):
+            cycleSelection(direction)
+        case .commit:
+            commitSelection()
+        case .cancel:
+            dismiss()
         }
+    }
 
+    private func cycleSelection(_ direction: ShortcutDirection) {
         switch direction {
         case .forward:
             state.cycle()
@@ -177,10 +189,6 @@ final class SwitcherWindowController: NSWindowController {
         if isLivePreviewing {
             previewSelection()
         }
-    }
-
-    func cancel() {
-        dismiss()
     }
 
     func commitSelection() {

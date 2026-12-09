@@ -3,9 +3,7 @@ import CoreGraphics
 
 final class GlobalShortcutMonitor {
     var settings: AppSettings
-    var onShortcut: ((ShortcutDirection) -> Void)?
-    var onCancel: (() -> Void)?
-    var onCommit: (() -> Void)?
+    var onCommand: ((SwitcherCommand) -> Void)?
     var isSwitcherVisible: (() -> Bool)?
 
     private(set) var isRunning = false
@@ -89,8 +87,8 @@ final class GlobalShortcutMonitor {
     private func handleKeyDown(_ event: CGEvent) -> Unmanaged<CGEvent>? {
         let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
 
-        if keyCode == 53, isSwitcherVisible?() == true {
-            DispatchQueue.main.async { [weak self] in self?.onCancel?() }
+        if isSwitcherVisible?() == true, let command = switcherCommand(for: keyCode) {
+            send(command)
             return nil
         }
 
@@ -99,7 +97,7 @@ final class GlobalShortcutMonitor {
         }
 
         let direction: ShortcutDirection = isReverseShortcut(event.flags) ? .backward : .forward
-        DispatchQueue.main.async { [weak self] in self?.onShortcut?(direction) }
+        send(.shortcut(direction))
         return nil
     }
 
@@ -118,7 +116,22 @@ final class GlobalShortcutMonitor {
             return
         }
 
-        DispatchQueue.main.async { [weak self] in self?.onCommit?() }
+        send(.commit)
+    }
+
+    // Keys that only mean something while the switcher is open.
+    private func switcherCommand(for keyCode: CGKeyCode) -> SwitcherCommand? {
+        switch keyCode {
+        case 53: .cancel
+        case 36, 76: .commit
+        case 125: .move(.forward)
+        case 126: .move(.backward)
+        default: nil
+        }
+    }
+
+    private func send(_ command: SwitcherCommand) {
+        DispatchQueue.main.async { [weak self] in self?.onCommand?(command) }
     }
 
     private func modifierFlags(_ flags: CGEventFlags) -> CGEventFlags {
@@ -133,4 +146,11 @@ final class GlobalShortcutMonitor {
 enum ShortcutDirection {
     case forward
     case backward
+}
+
+enum SwitcherCommand {
+    case shortcut(ShortcutDirection)
+    case move(ShortcutDirection)
+    case commit
+    case cancel
 }

@@ -73,19 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.isSwitcherVisible = { [weak self] in
             self?.switcherWindowController?.window?.isVisible == true
         }
-        monitor.onShortcut = { [weak self] direction in
-            guard let self else { return }
-            if self.switcherWindowController?.window?.isVisible == true {
-                self.switcherWindowController?.cycleSelection(direction)
-            } else {
-                self.switcherWindowController?.show()
-            }
-        }
-        monitor.onCancel = { [weak self] in
-            self?.switcherWindowController?.cancel()
-        }
-        monitor.onCommit = { [weak self] in
-            self?.switcherWindowController?.commitSelection()
+        monitor.onCommand = { [weak self] command in
+            self?.switcherWindowController?.handle(command)
         }
         monitor.start()
         shortcutMonitor = monitor
