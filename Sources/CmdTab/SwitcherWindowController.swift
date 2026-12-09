@@ -370,7 +370,7 @@ private struct WindowRow: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
 
-            Text(window.displayTitle)
+            label
                 .font(.system(size: 14, weight: .regular, design: .rounded))
                 .foregroundStyle(isSelected ? .white : .primary)
                 .lineLimit(1)
@@ -391,6 +391,14 @@ private struct WindowRow: View {
             if hovering { onHover() }
         }
         .onTapGesture { onCommit() }
+    }
+
+    // The title leads; the app name after it is dimmed so titles are easy to scan.
+    private var label: Text {
+        guard !window.title.isEmpty else { return Text(window.applicationName) }
+        let applicationName = Text(" / \(window.applicationName)")
+            .foregroundStyle(isSelected ? Color.white.opacity(0.7) : Color.secondary)
+        return Text("\(window.title)\(applicationName)")
     }
 }
 

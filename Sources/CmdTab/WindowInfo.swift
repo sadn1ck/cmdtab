@@ -15,8 +15,4 @@ struct WindowInfo: Identifiable {
     let title: String
     let icon: NSImage?
     let axWindow: AXUIElement
-
-    var displayTitle: String {
-        title.isEmpty ? applicationName : "\(title) / \(applicationName)"
-    }
 }
