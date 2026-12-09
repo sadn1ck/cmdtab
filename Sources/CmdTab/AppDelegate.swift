@@ -25,8 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSettings() {
         let controller = settingsWindowController ?? SettingsWindowController()
         settingsWindowController = controller
-        controller.showWindow(nil)
         NSApp.activate()
+        controller.showWindow(nil)
+        // macOS may decline the activation request, which leaves the window behind
+        // the active app's windows; order it to the top either way.
+        controller.window?.orderFrontRegardless()
     }
 
     @objc private func quit() {
