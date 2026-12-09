@@ -1,5 +1,6 @@
 import AppKit
 import Security
+import ServiceManagement
 import SwiftUI
 
 enum AppInfo {
@@ -138,6 +139,7 @@ private struct ConfigPane: View {
     private var mouseSelection = AppSettings.defaultMouseSelectionEnabled
     @AppStorage(AppSettings.switcherGlassStyleDefaultsKey)
     private var switcherGlassStyle = AppSettings.defaultSwitcherGlassStyle.rawValue
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         SettingsPane {
@@ -183,6 +185,24 @@ private struct ConfigPane: View {
                     subtitle: "Select a window when the pointer moves over it",
                     isOn: $mouseSelection
                 )
+                Divider()
+                ToggleRow(
+                    icon: "power",
+                    title: "Launch at login",
+                    subtitle: "Start CmdTab when you log in",
+                    isOn: $launchAtLogin
+                )
+                .onChange(of: launchAtLogin) { _, enabled in
+                    do {
+                        if enabled {
+                            try SMAppService.mainApp.register()
+                        } else {
+                            try SMAppService.mainApp.unregister()
+                        }
+                    } catch {
+                        launchAtLogin = SMAppService.mainApp.status == .enabled
+                    }
+                }
             }
 
             SettingsCard {

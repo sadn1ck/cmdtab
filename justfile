@@ -53,6 +53,7 @@ build: cert
         -framework ApplicationServices \
         -framework CoreGraphics \
         -framework Security \
+        -framework ServiceManagement \
         -framework SwiftUI \
         -o "{{ executable }}" \
         $(find Sources/{{ app_name }} -name '*.swift' | sort)
