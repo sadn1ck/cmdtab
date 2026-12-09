@@ -6,6 +6,7 @@ final class WindowEnumerator {
     // Cap on each synchronous AX IPC call. Without it, a hung target app can
     // block the main thread (and the global event tap) until it responds.
     private let messagingTimeout: Float = 0.2
+    private var focusGeneration = 0
 
     func visibleWindows() -> [WindowInfo] {
         let index = onScreenIndex()
@@ -17,10 +18,29 @@ final class WindowEnumerator {
     func activate(_ window: WindowInfo) {
         let app = AXUIElementCreateApplication(window.processID)
         AXUIElementSetMessagingTimeout(app, messagingTimeout)
+        focus(window, in: app)
+        let running = NSRunningApplication(processIdentifier: window.processID)
+        running?.activate(options: [])
+
+        // Activation is async and restores the app's previous key window, which can
+        // be its window on another display. For 0.5 s, put the chosen window back.
+        // A newer activation (live preview moving on) cancels these checks.
+        focusGeneration &+= 1
+        let generation = focusGeneration
+        for step in 1...10 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(step)) { [self] in
+                guard generation == focusGeneration, running?.isActive == true,
+                      attributeValue(kAXFocusedWindowAttribute, app).map({ CFEqual($0, window.axWindow) }) != true
+                else { return }
+                focus(window, in: app)
+            }
+        }
+    }
+
+    private func focus(_ window: WindowInfo, in app: AXUIElement) {
         AXUIElementSetAttributeValue(app, kAXFocusedWindowAttribute as CFString, window.axWindow)
         AXUIElementSetAttributeValue(app, kAXMainWindowAttribute as CFString, window.axWindow)
         AXUIElementPerformAction(window.axWindow, kAXRaiseAction as CFString)
-        NSRunningApplication(processIdentifier: window.processID)?.activate(options: [])
     }
 
     // On-screen windows belong to the current space; restricting them to the
