@@ -8,11 +8,14 @@ final class WindowEnumerator {
     private let messagingTimeout: Float = 0.2
     private var focusGeneration = 0
 
+    // Front-to-back by window, not by app, so the second row is the previous
+    // window even when it belongs to a different app than the other windows.
     func visibleWindows() -> [WindowInfo] {
         let index = onScreenIndex()
-        return index.orderedPIDs.flatMap { pid in
-            windows(for: pid, onScreenFrames: index.framesByPID[pid] ?? [])
-        }
+        return index.framesByPID
+            .flatMap { pid, frames in windows(for: pid, onScreenFrames: frames) }
+            .sorted { $0.zOrder < $1.zOrder }
+            .map(\.window)
     }
 
     func activate(_ window: WindowInfo) {
@@ -64,8 +67,8 @@ final class WindowEnumerator {
     // On-screen windows belong to the current space; restricting them to the
     // display under the frontmost window keeps the switcher to this monitor.
     private struct OnScreenIndex {
-        var orderedPIDs: [pid_t] = []
-        var framesByPID: [pid_t: [CGRect]] = [:]
+        // Each frame with its position in the front-to-back window list.
+        var framesByPID: [pid_t: [(zOrder: Int, bounds: CGRect)]] = [:]
     }
 
     private func onScreenIndex() -> OnScreenIndex {
@@ -98,12 +101,8 @@ final class WindowEnumerator {
         }
 
         var index = OnScreenIndex()
-        var seen = Set<pid_t>()
-        for candidate in candidates where monitor.contains(center(of: candidate.bounds)) {
-            if seen.insert(candidate.pid).inserted {
-                index.orderedPIDs.append(candidate.pid)
-            }
-            index.framesByPID[candidate.pid, default: []].append(candidate.bounds)
+        for (zOrder, candidate) in candidates.enumerated() where monitor.contains(center(of: candidate.bounds)) {
+            index.framesByPID[candidate.pid, default: []].append((zOrder, candidate.bounds))
         }
         return index
     }
@@ -121,7 +120,7 @@ final class WindowEnumerator {
         CGPoint(x: rect.midX, y: rect.midY)
     }
 
-    private func windows(for processID: pid_t, onScreenFrames: [CGRect]) -> [WindowInfo] {
+    private func windows(for processID: pid_t, onScreenFrames: [(zOrder: Int, bounds: CGRect)]) -> [(zOrder: Int, window: WindowInfo)] {
         guard !onScreenFrames.isEmpty,
               let app = NSRunningApplication(processIdentifier: processID),
               app.isHidden == false,
@@ -137,20 +136,24 @@ final class WindowEnumerator {
             return []
         }
 
+        // Maximized windows share a frame, so each on-screen frame is used once.
+        // The app lists its windows front to back, so the first match takes the front frame.
+        var unmatchedFrames = onScreenFrames
         return axWindows.enumerated().compactMap { index, axWindow in
             AXUIElementSetMessagingTimeout(axWindow, messagingTimeout)
             guard isSwitchable(axWindow),
-                  isOnScreen(axWindow, frames: onScreenFrames) else { return nil }
+                  let match = onScreenFrameIndex(axWindow, frames: unmatchedFrames) else { return nil }
+            let zOrder = unmatchedFrames.remove(at: match).zOrder
 
             let title = stringAttribute(kAXTitleAttribute, axWindow)
-            return WindowInfo(
+            return (zOrder, WindowInfo(
                 id: "\(processID)-\(index)-\(title)",
                 processID: processID,
                 applicationName: applicationName,
                 title: title,
                 icon: app.icon,
                 axWindow: axWindow
-            )
+            ))
         }
     }
 
@@ -167,19 +170,20 @@ final class WindowEnumerator {
         return true
     }
 
-    private func isOnScreen(_ window: AXUIElement, frames: [CGRect]) -> Bool {
+    // Index of the first frame matching the window; nil when it is off screen.
+    private func onScreenFrameIndex(_ window: AXUIElement, frames: [(zOrder: Int, bounds: CGRect)]) -> Int? {
         guard let origin = pointAttribute(kAXPositionAttribute, window),
               let size = sizeAttribute(kAXSizeAttribute, window) else {
-            return false
+            return nil
         }
 
         let frame = CGRect(origin: origin, size: size)
         let tolerance: CGFloat = 5
-        return frames.contains { candidate in
-            abs(candidate.minX - frame.minX) <= tolerance
-                && abs(candidate.minY - frame.minY) <= tolerance
-                && abs(candidate.width - frame.width) <= tolerance
-                && abs(candidate.height - frame.height) <= tolerance
+        return frames.firstIndex { candidate in
+            abs(candidate.bounds.minX - frame.minX) <= tolerance
+                && abs(candidate.bounds.minY - frame.minY) <= tolerance
+                && abs(candidate.bounds.width - frame.width) <= tolerance
+                && abs(candidate.bounds.height - frame.height) <= tolerance
         }
     }
 
