@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        let controller = settingsWindowController ?? SettingsWindowController(settings: settings)
+        let controller = settingsWindowController ?? SettingsWindowController()
         settingsWindowController = controller
         controller.showWindow(nil)
         NSApp.activate()
