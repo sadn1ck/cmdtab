@@ -7,7 +7,6 @@ final class GlobalShortcutMonitor {
     var isSwitcherVisible: (() -> Bool)?
 
     private(set) var isRunning = false
-    private(set) var eventCount = 0
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -68,8 +67,6 @@ final class GlobalShortcutMonitor {
             }
             return Unmanaged.passUnretained(event)
         }
-
-        eventCount += 1
 
         switch type {
         case .keyDown:

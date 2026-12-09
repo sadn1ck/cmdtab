@@ -22,23 +22,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
-    @objc private func showSwitcher() {
-        switcherWindowController?.show()
-    }
-
-    @objc private func showStatus() {
-        PermissionManager.shared.requestStartupPermissions()
-        if shortcutMonitor?.isRunning == true {
-            showDiagnostics()
-        } else {
-            reportShortcutMonitorStatus()
-        }
-    }
-
-    @objc private func openAccessibilitySettings() {
-        PermissionManager.shared.openAccessibilitySettings()
-    }
-
     @objc private func openSettings() {
         let controller = settingsWindowController ?? SettingsWindowController(settings: settings)
         settingsWindowController = controller
@@ -56,13 +39,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.toolTip = "CmdTab"
 
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Show CmdTab", action: #selector(showSwitcher), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Settings", action: #selector(openSettings), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: "Status", action: #selector(showStatus), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Open Accessibility Settings", action: #selector(openAccessibilitySettings), keyEquivalent: ""))
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit CmdTab", action: #selector(quit), keyEquivalent: "q"))
 
         item.menu = menu
         statusItem = item
@@ -93,18 +72,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if response == .alertFirstButtonReturn {
             PermissionManager.shared.openAccessibilitySettings()
         }
-    }
-
-    @objc private func showDiagnostics() {
-        let alert = NSAlert()
-        alert.messageText = "CmdTab diagnostics"
-        alert.informativeText = """
-        Accessibility trusted: \(PermissionManager.shared.isAccessibilityTrusted)
-        Event tap running: \(shortcutMonitor?.isRunning == true)
-        Events seen: \(shortcutMonitor?.eventCount ?? 0)
-        Shortcut: \(settings.displayString)
-        """
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
     }
 }

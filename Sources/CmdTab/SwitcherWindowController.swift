@@ -136,7 +136,7 @@ final class SwitcherWindowController: NSWindowController {
         }
     }
 
-    func show(_ scope: SwitcherScope = .allApps) {
+    func show(_ scope: SwitcherScope) {
         applyGlassStyle(settings.switcherGlassStyle)
         var windows = enumerator.visibleWindows()
         if scope == .frontApp {
