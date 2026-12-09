@@ -52,7 +52,7 @@ final class SwitcherWindowController: NSWindowController {
     private var glassConstraints: [NSLayoutConstraint] = []
     private var glassContentConstraints: [NSLayoutConstraint] = []
     private var isLivePreviewing = false
-    private var activationObserver: NSObjectProtocol?
+    private var clickMonitor: Any?
     private let panelWidth: CGFloat = 600
     private let panelRadius: CGFloat = 14
 
@@ -106,20 +106,11 @@ final class SwitcherWindowController: NSWindowController {
         installGlassView(glassView)
         installContentView(hostingView, in: glassView)
 
-        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            // TODO: In live mode this suppresses dismiss for ALL activations, so
-            // an external app activating itself (e.g. user clicks another window)
-            // won't auto-dismiss the panel. Fix: track the pid from previewSelection
-            // and only skip dismiss when the activated app (note.userInfo's
-            // NSWorkspace.applicationUserInfoKey) matches it; reset the pid in dismiss().
-            DispatchQueue.main.async {
-                guard let self, !self.isLivePreviewing else { return }
-                self.dismiss()
-            }
+        // Clicks on the panel are local events, so a global click means the user
+        // picked something else. Activations are not a signal: live preview and
+        // hiding or quitting an app from the switcher activate apps themselves.
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            DispatchQueue.main.async { self?.dismiss() }
         }
     }
 
@@ -129,8 +120,8 @@ final class SwitcherWindowController: NSWindowController {
     }
 
     deinit {
-        if let activationObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
+        if let clickMonitor {
+            NSEvent.removeMonitor(clickMonitor)
         }
     }
 
