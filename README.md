@@ -8,6 +8,9 @@ Current scope:
 - ``⌘` `` lists only the front app's windows
 - visible non-hidden/non-minimized window list
 - fullscreen windows excluded when Accessibility can inspect them
+- per-app ignore list in Settings, with macOS Screen Sharing ignored by default
+- windows from ignored apps hidden from the switcher
+- Cmd-Tab left to macOS in fullscreen Spaces and ignored apps
 - icon plus `{window_title} / {application_name}` rows
 - first shortcut press selects the second item
 - repeated shortcut presses cycle selection

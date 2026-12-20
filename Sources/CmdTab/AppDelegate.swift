@@ -55,6 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.isSwitcherVisible = { [weak self] in
             self?.switcherWindowController?.window?.isVisible == true
         }
+        monitor.shouldPassShortcutToSystem = { [weak self] in
+            self?.switcherWindowController?.shouldPassShortcutsToSystem == true
+        }
         monitor.onCommand = { [weak self] command in
             self?.switcherWindowController?.handle(command)
         }

@@ -136,9 +136,16 @@ final class SwitcherWindowController: NSWindowController {
         }
     }
 
+    var shouldPassShortcutsToSystem: Bool {
+        IgnoredApps.contains(NSWorkspace.shared.frontmostApplication)
+            || enumerator.isFullscreenSpaceActive()
+    }
+
     func show(_ scope: SwitcherScope) {
         applyGlassStyle(settings.switcherGlassStyle)
-        var windows = enumerator.visibleWindows()
+        var windows = enumerator.visibleWindows(
+            ignoringAppBundleIDs: IgnoredApps.bundleIDSet
+        )
         if scope == .frontApp {
             let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
             windows.removeAll { $0.processID != frontPID }

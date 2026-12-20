@@ -10,12 +10,30 @@ final class WindowEnumerator {
 
     // Front-to-back by window, not by app, so the second row is the previous
     // window even when it belongs to a different app than the other windows.
-    func visibleWindows() -> [WindowInfo] {
+    func visibleWindows(ignoringAppBundleIDs: Set<String> = []) -> [WindowInfo] {
         let index = onScreenIndex()
         return index.framesByPID
-            .flatMap { pid, frames in windows(for: pid, onScreenFrames: frames) }
+            .flatMap { pid, frames in
+                windows(for: pid, onScreenFrames: frames, ignoringAppBundleIDs: ignoringAppBundleIDs)
+            }
             .sorted { $0.zOrder < $1.zOrder }
             .map(\.window)
+    }
+
+    // Fullscreen apps live in their own Spaces; CmdTab stays out of those
+    // Spaces so the system's own app switcher can handle Cmd-Tab there.
+    func isFullscreenSpaceActive() -> Bool {
+        guard let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier else {
+            return false
+        }
+
+        let axApp = AXUIElementCreateApplication(frontPID)
+        AXUIElementSetMessagingTimeout(axApp, messagingTimeout)
+        guard let axWindow = attributeValue(kAXFocusedWindowAttribute, axApp)
+            ?? attributeValue(kAXMainWindowAttribute, axApp) else {
+            return false
+        }
+        return boolAttribute("AXFullScreen", axWindow as! AXUIElement)
     }
 
     func activate(_ window: WindowInfo) {
@@ -120,11 +138,20 @@ final class WindowEnumerator {
         CGPoint(x: rect.midX, y: rect.midY)
     }
 
-    private func windows(for processID: pid_t, onScreenFrames: [(zOrder: Int, bounds: CGRect)]) -> [(zOrder: Int, window: WindowInfo)] {
+    private func windows(
+        for processID: pid_t,
+        onScreenFrames: [(zOrder: Int, bounds: CGRect)],
+        ignoringAppBundleIDs: Set<String>
+    ) -> [(zOrder: Int, window: WindowInfo)] {
         guard !onScreenFrames.isEmpty,
               let app = NSRunningApplication(processIdentifier: processID),
               app.isHidden == false,
               let applicationName = app.localizedName else {
+            return []
+        }
+
+        if let bundleIdentifier = app.bundleIdentifier,
+           ignoringAppBundleIDs.contains(bundleIdentifier) {
             return []
         }
 

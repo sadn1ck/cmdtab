@@ -5,9 +5,11 @@ final class GlobalShortcutMonitor {
     var settings: AppSettings
     var onCommand: ((SwitcherCommand) -> Void)?
     var isSwitcherVisible: (() -> Bool)?
+    var shouldPassShortcutToSystem: (() -> Bool)?
 
     private(set) var isRunning = false
 
+    private var isPassingShortcutToSystem = false
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
@@ -57,6 +59,7 @@ final class GlobalShortcutMonitor {
         }
         tap = nil
         source = nil
+        isPassingShortcutToSystem = false
         isRunning = false
     }
 
@@ -103,6 +106,15 @@ final class GlobalShortcutMonitor {
             return Unmanaged.passUnretained(event)
         }
 
+        // Leave fullscreen Spaces and ignored apps to the system's app switcher.
+        if isPassingShortcutToSystem {
+            return Unmanaged.passUnretained(event)
+        }
+        if isSwitcherVisible?() != true, shouldPassShortcutToSystem?() == true {
+            isPassingShortcutToSystem = true
+            return Unmanaged.passUnretained(event)
+        }
+
         let direction: ShortcutDirection = isReverseShortcut(event.flags) ? .backward : .forward
         send(.shortcut(scope, direction))
         return nil
@@ -118,8 +130,12 @@ final class GlobalShortcutMonitor {
     }
 
     private func handleFlagsChanged(_ event: CGEvent) {
+        let modifiers = modifierFlags(event.flags)
+        if !modifiers.contains(settings.modifierFlags) {
+            isPassingShortcutToSystem = false
+        }
         guard isSwitcherVisible?() == true,
-              !modifierFlags(event.flags).contains(settings.modifierFlags) else {
+              !modifiers.contains(settings.modifierFlags) else {
             return
         }
 
