@@ -63,7 +63,6 @@ final class SwitcherWindowController: NSWindowController {
     private var clickMonitor: Any?
     private let panelWidth: CGFloat = 600
     private let maxVisibleRows = 10
-    private let panelRadius: CGFloat = 14
 
     init() {
         let rootView = TransparentView(frame: NSRect(x: 0, y: 0, width: panelWidth, height: 340))
@@ -74,7 +73,7 @@ final class SwitcherWindowController: NSWindowController {
         containerView.translatesAutoresizingMaskIntoConstraints = false
         containerView.wantsLayer = true
         containerView.layer?.backgroundColor = NSColor.clear.cgColor
-        containerView.layer?.cornerRadius = panelRadius
+        containerView.layer?.cornerRadius = SwitcherView.panelCornerRadius
         containerView.layer?.cornerCurve = .continuous
         containerView.layer?.masksToBounds = true
 
@@ -319,44 +318,63 @@ final class SwitcherWindowController: NSWindowController {
 
 private struct SwitcherView: View {
     @ObservedObject var state: SwitcherState
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let onHover: (Int) -> Void
     let onCommit: () -> Void
 
+    private var usesOpaquePanel: Bool {
+        colorSchemeContrast == .increased || reduceTransparency
+    }
+
+    static let panelCornerRadius: CGFloat = 14
     static let rowHeight: CGFloat = 28
     static let rowSpacing: CGFloat = 4
     static let padding: CGFloat = 8
 
     var body: some View {
-        if state.windows.isEmpty {
-            Text("No windows")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ScrollViewReader { proxy in
-                ScrollView(.vertical) {
-                    VStack(spacing: Self.rowSpacing) {
-                        ForEach(Array(state.windows.enumerated()), id: \.element.id) { index, window in
-                            WindowRow(
-                                window: window,
-                                isSelected: index == state.selectedIndex,
-                                onHover: { onHover(index) },
-                                onCommit: onCommit
-                            )
+        Group {
+            if state.windows.isEmpty {
+                Text("No windows")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        VStack(spacing: Self.rowSpacing) {
+                            ForEach(Array(state.windows.enumerated()), id: \.element.id) { index, window in
+                                WindowRow(
+                                    window: window,
+                                    isSelected: index == state.selectedIndex,
+                                    onHover: { onHover(index) },
+                                    onCommit: onCommit
+                                )
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                    // Outside the scroll view, so a selected first or last row keeps its inset.
+                    .padding(Self.padding)
+                    .onChange(of: state.selectedIndex) {
+                        if let id = state.selectedWindow?.id {
+                            proxy.scrollTo(id)
                         }
                     }
                 }
-                .scrollIndicators(.never)
-                // Outside the scroll view, so a selected first or last row keeps its inset.
-                .padding(Self.padding)
-                .onChange(of: state.selectedIndex) {
-                    if let id = state.selectedWindow?.id {
-                        proxy.scrollTo(id)
-                    }
-                }
+                .animation(nil, value: state.selectedIndex)
+                .animation(nil, value: state.revision)
             }
-            .animation(nil, value: state.selectedIndex)
-            .animation(nil, value: state.revision)
+        }
+        .background {
+            if usesOpaquePanel {
+                RoundedRectangle(cornerRadius: Self.panelCornerRadius, style: .continuous)
+                    .fill(Color(nsColor: .windowBackgroundColor))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Self.panelCornerRadius, style: .continuous)
+                            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                    }
+            }
         }
     }
 }
@@ -366,6 +384,8 @@ private struct WindowRow: View {
     let isSelected: Bool
     let onHover: () -> Void
     let onCommit: () -> Void
+
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         HStack(spacing: 8) {
@@ -379,18 +399,25 @@ private struct WindowRow: View {
 
             label
                 .font(.system(size: 14, weight: .regular, design: .rounded))
-                .foregroundStyle(isSelected ? .white : .primary)
+                .foregroundStyle(isSelected ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
                 .lineLimit(1)
                 .truncationMode(.middle)
 
             Spacer(minLength: 0)
+
+            if isSelected && differentiateWithoutColor {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: .alternateSelectedControlTextColor))
+                    .accessibilityHidden(true)
+            }
         }
         .frame(height: SwitcherView.rowHeight)
         .padding(.horizontal, 8)
         .background {
             if isSelected {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.accentColor)
+                    .fill(Color(nsColor: .selectedContentBackgroundColor))
             }
         }
         .contentShape(Rectangle())
@@ -398,13 +425,22 @@ private struct WindowRow: View {
             if hovering { onHover() }
         }
         .onTapGesture { onCommit() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction { onCommit() }
     }
 
-    // The title leads; the app name after it is dimmed so titles are easy to scan.
+    private var accessibilityLabel: String {
+        window.title.isEmpty ? window.applicationName : "\(window.title), \(window.applicationName)"
+    }
+
+    // The title leads; unselected app names are dimmed so titles are easy to scan.
     private var label: Text {
         guard !window.title.isEmpty else { return Text(window.applicationName) }
         let applicationName = Text(" / \(window.applicationName)")
-            .foregroundStyle(isSelected ? Color.white.opacity(0.7) : Color.secondary)
+            .foregroundStyle(isSelected ? Color(nsColor: .alternateSelectedControlTextColor) : .secondary)
         return Text("\(window.title)\(applicationName)")
     }
 }
