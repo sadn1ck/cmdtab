@@ -277,6 +277,9 @@ private struct AboutPane: View {
                 LabeledContent("Source") {
                     Link("github.com/sadn1ck/cmdtab", destination: URL(string: "https://github.com/sadn1ck/cmdtab")!)
                 }
+                Button("Check for Updates…") {
+                    UpdateController.shared.checkForUpdates()
+                }
             }
         }
     }

@@ -42,6 +42,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.toolTip = "CmdTab"
 
         let menu = NSMenu()
+        let updatesItem = NSMenuItem(
+            title: "Check for Updates…",
+            action: #selector(UpdateController.checkForUpdates),
+            keyEquivalent: ""
+        )
+        updatesItem.target = UpdateController.shared
+        menu.addItem(updatesItem)
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit CmdTab", action: #selector(quit), keyEquivalent: "q"))

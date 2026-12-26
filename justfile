@@ -4,8 +4,7 @@ set default-list
 app_name := "CmdTab"
 bundle_id := "com.sadn1ck.apps.cmdtab"
 configuration := env_var_or_default("CONFIGURATION", "debug")
-macos_deployment_target := "26.0"
-swift_opt := if configuration == "release" { "-O" } else { "-Onone" }
+xcode_configuration := if configuration == "release" { "Release" } else { "Debug" }
 
 # Code signing configuration.
 cert_p12 := env_var_or_default("CERT_P12", ".secrets/cmdtab-codesign.p12")
@@ -13,12 +12,8 @@ cert_password := env_var_or_default("CERT_PASSWORD", "cmdtab")
 sign_identity := "CmdTab"
 signing_keychain := env_var("HOME") / "Library/Keychains/cmdtab-codesign.keychain-db"
 
-build_dir := ".build" / configuration
+build_dir := ".build/Build/Products" / xcode_configuration
 app_dir := build_dir / (app_name + ".app")
-contents_dir := app_dir / "Contents"
-macos_dir := contents_dir / "MacOS"
-resources_dir := contents_dir / "Resources"
-executable := macos_dir / app_name
 
 # Build then launch the app.
 [group('dev')]
@@ -39,28 +34,17 @@ reset-tcc:
 # Build and sign the .app bundle.
 [group('prod')]
 build: cert
-    #!/usr/bin/env bash
-    set -euo pipefail
-    mkdir -p "{{ macos_dir }}" "{{ resources_dir }}"
-    cp Config/Info.plist "{{ contents_dir }}/Info.plist"
-    cp Resources/CmdTab.icns "{{ resources_dir }}/CmdTab.icns"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier {{ bundle_id }}" "{{ contents_dir }}/Info.plist" >/dev/null
-    xcrun swiftc \
-        -parse-as-library \
-        -target arm64-apple-macosx{{ macos_deployment_target }} \
-        {{ swift_opt }} \
-        -framework AppKit \
-        -framework ApplicationServices \
-        -framework CoreGraphics \
-        -framework Security \
-        -framework ServiceManagement \
-        -framework SwiftUI \
-        -o "{{ executable }}" \
-        $(find Sources/{{ app_name }} -name '*.swift' | sort)
-    security unlock-keychain -p "{{ cert_password }}" "{{ signing_keychain }}"
-    identity=$(security find-identity -p codesigning "{{ signing_keychain }}" | awk '/"/{print $2; exit}')
-    if [ -z "$identity" ]; then echo "==> No code-signing identity in {{ signing_keychain }}" >&2; exit 1; fi
-    codesign --force --sign "$identity" --keychain "{{ signing_keychain }}" --entitlements "Config/{{ app_name }}.entitlements" "{{ app_dir }}"
+    xcodebuild \
+        -project {{ app_name }}.xcodeproj \
+        -scheme {{ app_name }} \
+        -configuration {{ xcode_configuration }} \
+        -derivedDataPath .build \
+        -arch arm64 \
+        CODE_SIGN_STYLE=Manual \
+        CODE_SIGN_IDENTITY=CmdTab \
+        DEVELOPMENT_TEAM= \
+        OTHER_CODE_SIGN_FLAGS="--keychain {{ signing_keychain }}" \
+        build
 
 # Build, sign, zip, and checksum a release artifact.
 [group('prod')]

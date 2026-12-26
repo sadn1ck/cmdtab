@@ -1,6 +1,8 @@
 .build/
 .secrets/
 .env
+.DS_Store
+xcuserdata/
 
 # ---
 .idea
