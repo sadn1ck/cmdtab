@@ -33,6 +33,6 @@
 	<key>SUFeedURL</key>
 	<string>https://github.com/sadn1ck/cmdtab/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>REPLACE_WITH_SPARKLE_PUBLIC_KEY</string>
+	<string>nW31nodtJM1n9PEkm467beGrDuO9SeFepKZE3mvF73U=</string>
 </dict>
 </plist>
