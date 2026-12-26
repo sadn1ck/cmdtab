@@ -13,6 +13,8 @@ sign_identity := "CmdTab"
 signing_keychain := env_var("HOME") / "Library/Keychains/cmdtab-codesign.keychain-db"
 
 build_dir := ".build/Build/Products" / xcode_configuration
+# appcast.xml is only published with release builds.
+release_build_dir := ".build/Build/Products/Release"
 app_dir := build_dir / (app_name + ".app")
 
 # Build then launch the app.
@@ -60,9 +62,9 @@ dist: build
 appcast:
     #!/usr/bin/env bash
     set -euo pipefail
-    tool_dir=$(find .build -path '*/Sparkle/bin' -type d -print -quit)
-    if [ -z "$tool_dir" ] || [ ! -x "$tool_dir/generate_appcast" ]; then
-        echo "==> Sparkle tools not found. Run 'just dist' first." >&2
+    tool=$(find .build -path '*/Sparkle/bin/generate_appcast' -type f -perm -111 -print -quit)
+    if [ -z "$tool" ]; then
+        echo "==> Sparkle tools not found. Run 'CONFIGURATION=release just dist' first." >&2
         exit 1
     fi
     if [ -z "${SPARKLE_ED_PRIVATE_KEY:-}" ]; then
@@ -72,25 +74,26 @@ appcast:
     version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Config/Info.plist)
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
-    cp "{{ build_dir }}/{{ app_name }}.zip" "$work/"
-    printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | tr -d '\r\n' | "$tool_dir/generate_appcast" \
+    cp "{{ release_build_dir }}/{{ app_name }}.zip" "$work/"
+    printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | tr -d '\r\n' | "$tool" \
         --ed-key-file - \
         --download-url-prefix "https://github.com/sadn1ck/cmdtab/releases/download/v${version}/" \
         "$work"
-    cp "$work/appcast.xml" "{{ build_dir }}/appcast.xml"
+    cp "$work/appcast.xml" "{{ release_build_dir }}/appcast.xml"
 
 # Export the Sparkle EdDSA private key for the GitHub secret.
 [group('prod')]
 export-ed-key:
     #!/usr/bin/env bash
     set -euo pipefail
-    tool_dir=$(find .build -path '*/Sparkle/bin' -type d -print -quit)
-    if [ -z "$tool_dir" ] || [ ! -x "$tool_dir/generate_keys" ]; then
+    tool=$(find .build -path '*/Sparkle/bin/generate_keys' -type f -perm -111 -print -quit)
+    if [ -z "$tool" ]; then
         echo "==> Sparkle tools not found. Run 'just build' first." >&2
         exit 1
     fi
+    umask 077
     mkdir -p .secrets
-    "$tool_dir/generate_keys" -x .secrets/sparkle-ed-key.txt
+    "$tool" -x .secrets/sparkle-ed-key.txt
     echo "Wrote .secrets/sparkle-ed-key.txt. Add it as the SPARKLE_ED_PRIVATE_KEY GitHub secret, then delete the file." >&2
 
 # Install the latest published GitHub release into /Applications.
