@@ -37,14 +37,21 @@ jobs:
 
       # Everything below only runs for release bumps (commit message contains
       # `#release`, created by `just release <level>`).
+      - name: Generate Sparkle appcast
+        if: contains(github.event.head_commit.message, '#release')
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: just appcast
+
       - name: Upload artifact
         if: contains(github.event.head_commit.message, '#release')
         uses: actions/upload-artifact@v4
         with:
           name: CmdTab
           path: |
-            .build/release/CmdTab.zip
-            .build/release/CmdTab.zip.sha256
+            .build/Build/Products/Release/CmdTab.zip
+            .build/Build/Products/Release/CmdTab.zip.sha256
+            .build/Build/Products/Release/appcast.xml
           if-no-files-found: error
 
       - name: Publish release
@@ -53,7 +60,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Config/Info.plist)
-          gh release create "v$v" .build/release/CmdTab.zip .build/release/CmdTab.zip.sha256 \
+          gh release create "v$v" \
+            .build/Build/Products/Release/CmdTab.zip \
+            .build/Build/Products/Release/CmdTab.zip.sha256 \
+            .build/Build/Products/Release/appcast.xml \
             --title "CmdTab v$v" \
             --target "$GITHUB_SHA" \
             --generate-notes

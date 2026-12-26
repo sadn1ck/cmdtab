@@ -29,7 +29,7 @@ just run
 The built app bundle is written to:
 
 ```text
-.build/debug/CmdTab.app
+.build/Build/Products/Debug/CmdTab.app
 ```
 
 ## Install the latest release
@@ -53,8 +53,13 @@ If CmdTab is running, it shows a macOS dialog asking to quit it; choosing
 Cancel, or failing to quit, stops the installation without replacing the app.
 
 The release archive is published by GitHub Actions when a release commit is
-pushed. Releases are self-signed, so macOS may require opening CmdTab once from
-Finder with Control-click → Open.
+pushed, along with a Sparkle `appcast.xml` signed with the app's EdDSA key.
+CmdTab checks that appcast from the menu bar and Settings → About. The first
+Sparkle-enabled release still has to be installed manually; later versions can
+update themselves.
+
+Releases are self-signed and not notarized, so macOS may block first launch.
+Allow CmdTab once in System Settings → Privacy & Security → Open Anyway.
 
 ## Permissions
 
@@ -75,6 +80,20 @@ just reset-tcc
 ```
 
 Then run the app again with `just run`.
+
+## Release credentials
+
+CI needs `SIGNING_CERTIFICATE_P12`, `SIGNING_CERTIFICATE_PASSWORD`, and
+`SPARKLE_ED_PRIVATE_KEY` repository secrets. After `just build`, export the
+Sparkle private key from your login keychain:
+
+```sh
+just export-ed-key
+```
+
+Add `.secrets/sparkle-ed-key.txt` as the `SPARKLE_ED_PRIVATE_KEY` secret, then
+delete that file. Keep a secure backup of the key: losing it prevents existing
+installs from accepting future updates.
 
 ## Configuration
 

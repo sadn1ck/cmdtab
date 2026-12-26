@@ -55,6 +55,44 @@ dist: build
     @echo "Packaged {{ build_dir }}/{{ app_name }}.zip"
     @echo "Checksum: {{ build_dir }}/{{ app_name }}.zip.sha256"
 
+# Generate the signed Sparkle appcast from the release ZIP.
+[group('prod')]
+appcast:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tool_dir=$(find .build -path '*/Sparkle/bin' -type d -print -quit)
+    if [ -z "$tool_dir" ] || [ ! -x "$tool_dir/generate_appcast" ]; then
+        echo "==> Sparkle tools not found. Run 'just dist' first." >&2
+        exit 1
+    fi
+    if [ -z "${SPARKLE_ED_PRIVATE_KEY:-}" ]; then
+        echo "==> SPARKLE_ED_PRIVATE_KEY is not set" >&2
+        exit 1
+    fi
+    version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Config/Info.plist)
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    cp "{{ build_dir }}/{{ app_name }}.zip" "$work/"
+    printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | tr -d '\r\n' | "$tool_dir/generate_appcast" \
+        --ed-key-file - \
+        --download-url-prefix "https://github.com/sadn1ck/cmdtab/releases/download/v${version}/" \
+        "$work"
+    cp "$work/appcast.xml" "{{ build_dir }}/appcast.xml"
+
+# Export the Sparkle EdDSA private key for the GitHub secret.
+[group('prod')]
+export-ed-key:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tool_dir=$(find .build -path '*/Sparkle/bin' -type d -print -quit)
+    if [ -z "$tool_dir" ] || [ ! -x "$tool_dir/generate_keys" ]; then
+        echo "==> Sparkle tools not found. Run 'just build' first." >&2
+        exit 1
+    fi
+    mkdir -p .secrets
+    "$tool_dir/generate_keys" -x .secrets/sparkle-ed-key.txt
+    echo "Wrote .secrets/sparkle-ed-key.txt. Add it as the SPARKLE_ED_PRIVATE_KEY GitHub secret, then delete the file." >&2
+
 # Install the latest published GitHub release into /Applications.
 [group('prod')]
 install:
